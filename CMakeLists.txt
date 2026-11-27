@@ -61,6 +61,9 @@ set(VCL_SOURCES
     src/ui/fw/ui.cpp
     src/ui/fw/shell.cpp
     src/ui/JavaView.cpp
+    src/ui/Kit.cpp
+    src/ui/Pages.cpp
+    src/ui/SettingsView.cpp
     src/main.cpp
     src/app/App.cpp
     src/core/Text.cpp

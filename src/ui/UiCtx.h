@@ -22,6 +22,7 @@ struct UiCtx {
     Settings* settings = nullptr;
     std::function<void()> saveSettings;
     std::function<void()> applyUi;
+    std::function<void(int, int)> goPage;   // 跳转到某页（page, sub）
 
     // 提示落到状态栏；tone 决定强调色
     std::function<void(const std::wstring&, Tone)> toast;

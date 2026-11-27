@@ -40,6 +40,12 @@ public:
     void CloseDialog();
     bool DialogOpen() const { return dialog_ != nullptr; }
 
+    // 下拉浮层：贴在 anchor 下方，超出屏幕自动上翻
+    void OpenMenu(D2D1_RECT_F anchor, const std::vector<std::wstring>& items, int index,
+                  std::function<void(int)> cb);
+    void CloseMenu();
+    bool MenuOpen() const { return menu_ != nullptr; }
+
     HWND Hwnd() const { return hwnd_; }
     void SetStatusText(const std::wstring& s);
 
@@ -57,6 +63,7 @@ protected:
     void Render(float dt);
     void PaintFrame(float dt);
     void UpdateCursor(float x, float y);
+    El* HitAt(float x, float y);
     void SetFocusEl(El* e);
     void CycleFocus(bool back);
 
@@ -75,6 +82,9 @@ protected:
     Ptr dialog_;         // 根浮层
     Ptr dialogCard_;
     std::function<void()> dialogClose_;
+    Ptr menu_;           // 下拉浮层
+    D2D1_RECT_F menuRect_{};
+    std::function<void(int)> menuCb_;
 };
 
 } // namespace ui

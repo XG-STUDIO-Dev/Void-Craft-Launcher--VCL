@@ -29,6 +29,7 @@ struct Settings {
     std::wstring cacheDir;               // 空 = 用默认缓存目录
     int bgKind = 0;                      // 0 渐变 / 1 纯色 / 2 图片
     std::wstring bgImage;                // bgKind == 2 时的本地图片
+    double bgDim = 0.0;                  // 图片上压黑的强度（0~1）
 };
 
 bool LoadSettings(Settings& out, std::string* err = nullptr);

@@ -1,4 +1,5 @@
 #include "ui/fw/ui.h"
+#include "ui/fw/shell.h"
 
 #include <algorithm>
 #include <cmath>
@@ -739,4 +740,174 @@ Ptr InputBox(const std::wstring& placeholder, float width) {
     return in;
 }
 
+
+// ---------------------------------------------------------------------------
+// 交互控件
+// ---------------------------------------------------------------------------
+namespace {
+const wchar_t* kChevronDown = L"M6 9 L12 15 L18 9";   // 24 格
+}
+
+D2D1_SIZE_F Switch::Measure(Renderer& g, float aw, float ah) {
+    const Tokens& t = g.T();
+    D2D1_SIZE_F res{ t.hControl + t.s1 * 2.f, t.hControl * .5f + t.s1 };
+    measured = res;
+    return res;
+}
+
+void Switch::PaintSelf(Renderer& g) {
+    const Tokens& t = g.T();
+    float onT = on ? 1.f : 0.f;
+    float radius = (frame.bottom - frame.top) * .5f;
+    D2D1_COLOR_F track = Mix(t.stroke, t.accent, onT);
+    if (hovered) track = Mix(track, onT > .5f ? t.accentHover : t.strokeStrong, .35f);
+    g.RRect(frame, radius, track);
+    float knob = (frame.bottom - frame.top) - t.s3 * 2.f;
+    float kx = on ? frame.right - t.s3 - knob : frame.left + t.s3;
+    D2D1_RECT_F kn{ kx, frame.top + t.s3, kx + knob, frame.top + t.s3 + knob };
+    D2D1_COLOR_F kc = on ? t.onAccent : t.card;
+    g.Circle(D2D1::Point2F((kn.left + kn.right) * .5f, (kn.top + kn.bottom) * .5f), knob * .5f, kc);
+    if (focused) g.RRectStroke(frame, radius, Alpha(t.accent, .55f), t.focusW);
+}
+
+Ptr Toggle(bool on, std::function<void(bool)> cb) {
+    auto s = std::make_shared<Switch>();
+    s->on = on;
+    s->onClick = [s, cb] {
+        s->on = !s->on;
+        if (cb) cb(s->on);
+    };
+    return s;
+}
+
+D2D1_SIZE_F Slider::Measure(Renderer& g, float aw, float ah) {
+    const Tokens& t = g.T();
+    D2D1_SIZE_F res{ w >= 0 ? w : std::max(120.f, aw), t.hControl };
+    measured = res;
+    return res;
+}
+
+void Slider::PaintSelf(Renderer& g) {
+    const Tokens& t = g.T();
+    float cy = (frame.top + frame.bottom) * .5f;
+    float trackH = t.s1;
+    D2D1_RECT_F tr{ frame.left, cy - trackH * .5f, frame.right, cy + trackH * .5f };
+    g.RRect(tr, trackH * .5f, t.stroke);
+    float k = (value - min) / (max - min) * (frame.right - frame.left);
+    if (k > 0) g.RRect(D2D1::RectF(tr.left, tr.top, tr.left + k, tr.bottom), trackH * .5f, t.accent);
+    float knob = t.iconSm;
+    float cx = frame.left + k;
+    D2D1_COLOR_F kc = pressed ? t.accentPress : (hovered ? t.accentHover : t.accent);
+    g.Circle(D2D1::Point2F(cx, cy), knob * .5f, kc);
+    g.Circle(D2D1::Point2F(cx, cy), knob * .28f, t.onAccent);
+    if (focused) g.Circle(D2D1::Point2F(cx, cy), knob * .5f + t.s1, Alpha(t.accent, .5f));
+}
+
+void Slider::DragTo(float x, float) { SetFromX(x); }
+
+void Slider::SetFromX(float x) {
+    float span = std::max(1.f, frame.right - frame.left);
+    float v = Clamp((x - frame.left) / span, 0.f, 1.f);
+    float nv = min + v * (max - min);
+    if (nv == value) return;
+    value = nv;
+    if (onChange) onChange(value);
+}
+
+Ptr SliderCtl(float min, float max, float value, std::function<void(float)> cb) {
+    auto s = std::make_shared<Slider>();
+    s->min = min;
+    s->max = max;
+    s->value = value;
+    s->onChange = cb;
+    return s;
+}
+
+D2D1_SIZE_F Dropdown::Measure(Renderer& g, float aw, float ah) {
+    const Tokens& t = g.T();
+    float tw = 0.f;
+    for (auto& s : items) tw = std::max(tw, g.TextWidth(s, t.fBody, t.wRegular));
+    D2D1_SIZE_F res{ w >= 0 ? w : std::max(tw + t.s6 * 2.f + t.iconSm + t.s4, aw),
+                    t.hControl };
+    measured = res;
+    return res;
+}
+
+void Dropdown::PaintSelf(Renderer& g) {
+    const Tokens& t = g.T();
+    float rad = Radius(t);
+    D2D1_COLOR_F fill = Mix(t.control, t.controlHover, hoverT);
+    g.RRect(frame, rad, fill);
+    g.RRectStroke(frame, rad, hovered ? t.strokeStrong : t.stroke, t.borderW);
+    if (focused) g.RRectStroke(frame, rad, Alpha(t.accent, .8f), t.focusW);
+    D2D1_RECT_F tr = frame;
+    tr.left += t.s5;
+    tr.right -= t.iconSm + t.s5;
+    std::wstring shown = (index >= 0 && index < (int)items.size()) ? items[index] : L"";
+    g.Text(tr, shown, t.fBody, t.wRegular, t.text1, HAlign::Left, VAlign::Middle, true);
+    D2D1_RECT_F ir{ frame.right - t.s5 - t.iconSm, (frame.top + frame.bottom) * .5f - t.iconSm * .5f,
+                    frame.right - t.s5, (frame.top + frame.bottom) * .5f + t.iconSm * .5f };
+    g.Path(ir, kChevronDown, t.text2, 1.6f);
+}
+
+Ptr Select(const std::vector<std::wstring>& items, int index, std::function<void(int)> cb) {
+    auto d = std::make_shared<Dropdown>();
+    d->items = items;
+    d->index = index;
+    d->onChange = cb;
+    d->onClick = [d] {
+        if (auto* host = Host())
+            host->OpenMenu(d->frame, d->items, d->index, [d](int i) {
+                d->index = i;
+                if (d->onChange) d->onChange(i);
+            });
+    };
+    return d;
+}
+
+D2D1_SIZE_F Badge::Measure(Renderer& g, float aw, float ah) {
+    const Tokens& t = g.T();
+    float tw = g.TextWidth(text, t.fCaption, t.wMedium);
+    D2D1_SIZE_F res{ tw + t.s5 * 2.f, t.hControlSm * .8f };
+    measured = res;
+    return res;
+}
+
+void Badge::PaintSelf(Renderer& g) {
+    const Tokens& t = g.T();
+    D2D1_COLOR_F bgc = accent ? t.accentSubtle : Alpha(t.control, 1.f);
+    D2D1_COLOR_F ink = accent ? t.accent : t.text2;
+    g.RRect(frame, (frame.bottom - frame.top) * .5f, bgc);
+    g.Text(frame, text, t.fCaption, t.wMedium, ink, HAlign::Center, VAlign::Middle);
+}
+
+Ptr Pill(const std::wstring& text, bool accent) {
+    auto b = std::make_shared<Badge>();
+    b->text = text;
+    b->accent = accent;
+    return b;
+}
+
+D2D1_SIZE_F Swatch::Measure(Renderer& g, float aw, float ah) {
+    const Tokens& t = g.T();
+    float s = t.hControl;
+    D2D1_SIZE_F res{ s, s };
+    measured = res;
+    return res;
+}
+
+void Swatch::PaintSelf(Renderer& g) {
+    const Tokens& t = g.T();
+    g.RRect(frame, Radius(t), color);
+    if (active) g.RRectStroke(frame, Radius(t), t.text1, t.focusW);
+    else if (hovered) g.RRectStroke(frame, Radius(t), Alpha(t.text3, .7f), t.borderW);
+}
+
+Ptr SwatchBtn(D2D1_COLOR_F c, bool active, std::function<void()> cb) {
+    auto s = std::make_shared<Swatch>();
+    s->color = c;
+    s->active = active;
+    s->onClick = cb;
+    return s;
+}
 } // namespace ui

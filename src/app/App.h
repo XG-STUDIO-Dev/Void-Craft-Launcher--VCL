@@ -12,6 +12,7 @@
 namespace vcl {
 
 class JavaView;
+class SettingsView;
 
 class App {
 public:
@@ -43,6 +44,7 @@ private:
     UiCtx ctx_{};
 
     std::shared_ptr<JavaView> java_;
+    std::shared_ptr<SettingsView> settingsView_;
 
     ui::Ptr root_, titleBar_, rail_, railList_, contentHost_, contentCard_, statusBar_;
     ui::Ptr statusText_, statusUser_, statusTask_, statusDir_;

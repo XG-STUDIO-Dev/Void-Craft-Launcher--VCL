@@ -91,6 +91,7 @@ public:
     virtual void PaintSelf(Renderer& g);
     void PaintTree(Renderer& g);
     virtual void Tick(float dt);
+    virtual void DragTo(float x, float y) {}   // 按住鼠标时跟随（滑块）
     El* Hit(float x, float y);
     El* FindClickable(float x, float y);
 
@@ -276,5 +277,76 @@ public:
 };
 
 Ptr InputBox(const std::wstring& placeholder, float width = -1.f);
+
+// ---------------------------------------------------------------------------
+// 交互控件（Fluent 2 语义）
+// ---------------------------------------------------------------------------
+class Surface;
+Surface* Host();   // 当前窗口（下拉菜单等需要浮层时使用）
+
+// 开关：40×20 轨道 + 12 圆钮，开=强调色
+class Switch : public El {
+public:
+    bool on = false;
+    std::function<void(bool)> onChange;
+    Switch() { hitTest = true; focusable = true; radius = -1.f; }
+    D2D1_SIZE_F Measure(Renderer& g, float aw, float ah) override;
+    void PaintSelf(Renderer& g) override;
+};
+
+Ptr Toggle(bool on, std::function<void(bool)> cb);
+
+// 滑块：4px 轨道 + 16 圆钮，点击/拖动都改值
+class Slider : public El {
+public:
+    float min = 0.f, max = 1.f, value = 0.f;
+    std::function<void(float)> onChange;
+    Slider() { hitTest = true; focusable = true; }
+    D2D1_SIZE_F Measure(Renderer& g, float aw, float ah) override;
+    void PaintSelf(Renderer& g) override;
+    void DragTo(float x, float y) override;
+private:
+    void SetFromX(float x);
+};
+
+Ptr SliderCtl(float min, float max, float value, std::function<void(float)> cb);
+
+// 下拉选择：点击弹出浮层菜单（不撑破布局）
+class Dropdown : public El {
+public:
+    std::vector<std::wstring> items;
+    int index = 0;
+    std::function<void(int)> onChange;
+    Dropdown() { hitTest = true; focusable = true; radius = -1.f; axis = Axis::Row; cross = Cross::Center; }
+    D2D1_SIZE_F Measure(Renderer& g, float aw, float ah) override;
+    void PaintSelf(Renderer& g) override;
+    int HAlignPx() { return 0; }
+};
+
+Ptr Select(const std::vector<std::wstring>& items, int index, std::function<void(int)> cb);
+
+// 徽标 / 胶囊标签
+class Badge : public El {
+public:
+    std::wstring text;
+    bool accent = false;
+    Badge() { radius = -1.f; }
+    D2D1_SIZE_F Measure(Renderer& g, float aw, float ah) override;
+    void PaintSelf(Renderer& g) override;
+};
+
+Ptr Pill(const std::wstring& text, bool accent = false);
+
+// 色板格：选中时描强调色外圈
+class Swatch : public El {
+public:
+    D2D1_COLOR_F color{};
+    bool active = false;
+    Swatch() { hitTest = true; focusable = true; radius = -1.f; }
+    D2D1_SIZE_F Measure(Renderer& g, float aw, float ah) override;
+    void PaintSelf(Renderer& g) override;
+};
+
+Ptr SwatchBtn(D2D1_COLOR_F c, bool active, std::function<void()> cb);
 
 } // namespace ui

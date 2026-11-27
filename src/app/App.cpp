@@ -3,6 +3,8 @@
 #include "core/Paths.h"
 #include "core/Text.h"
 #include "ui/JavaView.h"
+#include "ui/Pages.h"
+#include "ui/SettingsView.h"
 #include "ui/fw/icons.h"
 
 #include <windows.h>
@@ -105,7 +107,14 @@ App::App() {
     ctx_.settings = &settings_;
     ctx_.saveSettings = [this] { Save(); };
     ctx_.toast = [this](const std::wstring& s, Tone t) { Say(s, t); };
+    ctx_.goPage = [this](int p, int s) { ShowPage(p, s); };
+    ctx_.applyUi = [this] {
+        ApplyTheme();
+        surface_.Relayout();
+        surface_.Invalidate();
+    };
     java_ = std::make_shared<JavaView>(&ctx_);
+    settingsView_ = std::make_shared<SettingsView>(&ctx_);
 }
 
 App::~App() = default;
@@ -120,9 +129,17 @@ void App::ApplyTheme() {
     if (dark) {
         bg.from = ui::Hex(0x24272D);
         bg.to = ui::Hex(0x15171B);
+        bg.solid = ui::Hex(0x1C1C1C);
     } else {
         bg.from = ui::Hex(0xF7F9FC);
         bg.to = ui::Hex(0xE7EDF5);
+        bg.solid = ui::Hex(0xEEF2F7);
+    }
+    if (settings_.bgKind == 1) bg.kind = ui::BgKind::Solid;
+    else if (settings_.bgKind == 2 && !settings_.bgImage.empty()) {
+        bg.kind = ui::BgKind::Image;
+        bg.image = settings_.bgImage;
+        bg.imageDim = (float)settings_.bgDim;
     }
     surface_.SetBackground(bg);
     ctx_.surface = &surface_;
@@ -367,6 +384,16 @@ void App::RebuildContent() {
     contentCard_->Clear();
     if (page_ == 3 && sub_ == 3) {
         contentCard_->Add(java_->Build());
+    } else if (page_ == 4) {
+        contentCard_->Add(settingsView_->Build(sub_));
+    } else if (page_ == 0) {
+        contentCard_->Add(pages::Home(&ctx_));
+    } else if (page_ == 1) {
+        contentCard_->Add(pages::Versions(&ctx_));
+    } else if (page_ == 3) {
+        contentCard_->Add(pages::Manage(&ctx_, sub_));
+    } else if (page_ == 5) {
+        contentCard_->Add(pages::About(&ctx_, sub_));
     } else {
         contentCard_->Add(BuildPlaceholder(
             page_ == 3 ? L"管理" : page_ == 2 ? L"下载" : page_ == 4 ? L"设置"

@@ -69,6 +69,10 @@ bool LoadSettings(Settings& out, std::string* err) {
     if (const xgcfg::Value* v = r.FindPath("ui.animations"); v && v->IsBool()) out.animations = v->AsBool(true);
     if (const xgcfg::Value* v = r.FindPath("ui.statusAccent"); v && v->IsBool()) out.statusAccent = v->AsBool(false);
     if (const xgcfg::Value* v = r.FindPath("ui.listZebra"); v && v->IsBool()) out.listZebra = v->AsBool(false);
+    if (const xgcfg::Value* v = r.FindPath("ui.bgKind"); v && v->IsNumber()) out.bgKind = (int)v->AsInt(0);
+    out.bgImage = strOf("ui.bgImage", L"");
+    if (const xgcfg::Value* v = r.FindPath("ui.bgDim"); v && v->IsNumber()) out.bgDim = v->AsDouble(0.0);
+    if (out.bgKind < 0 || out.bgKind > 2) out.bgKind = 0;
     if (const xgcfg::Value* v = r.FindPath("download.concurrency"); v && v->IsNumber())
         out.concurrency = (int)v->AsInt(16);
     if (const xgcfg::Value* v = r.FindPath("download.fileThreads"); v && v->IsNumber())
@@ -106,6 +110,9 @@ bool SaveSettings(const Settings& s, std::string* err) {
     cfg.Set("ui.animations", xgcfg::Value(s.animations));
     cfg.Set("ui.statusAccent", xgcfg::Value(s.statusAccent));
     cfg.Set("ui.listZebra", xgcfg::Value(s.listZebra));
+    cfg.Set("ui.bgKind", xgcfg::Value((int64_t)s.bgKind));
+    cfg.Set("ui.bgImage", xgcfg::Value(WideToUtf8(s.bgImage)));
+    cfg.Set("ui.bgDim", xgcfg::Value(s.bgDim));
 
     cfg.Set("download.mirror", xgcfg::Value(WideToUtf8(s.mirror)));
     cfg.Set("download.concurrency", xgcfg::Value((int64_t)s.concurrency));

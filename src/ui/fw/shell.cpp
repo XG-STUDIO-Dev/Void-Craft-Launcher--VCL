@@ -137,7 +137,7 @@ void Surface::Render(float dt) {
             if (self(self, k)) return true;
         return false;
     };
-    animating = hasAnim(hasAnim, root_) || hasAnim(hasAnim, dialog_);
+    animating = hasAnim(hasAnim, root_) || hasAnim(hasAnim, dialog_) || hasAnim(hasAnim, menu_);
     if (!needsPaint_ && !animating) return;
     needsPaint_ = false;
 
@@ -147,12 +147,19 @@ void Surface::Render(float dt) {
     g_.BeginFrame();
     g_.PaintBackground();
     if (root_) root_->PaintTree(g_);
+    if (menu_) menu_->PaintTree(g_);
     if (dialog_) {
         g_.PushClip(D2D1::RectF(0, 0, g_.Width(), g_.Height()));
         dialog_->PaintTree(g_);
         g_.PopClip();
     }
     g_.EndFrame();
+}
+
+El* Surface::HitAt(float x, float y) {
+    if (menu_ && menu_->Hit(x, y)) return menu_->Hit(x, y);
+    if (dialog_) return dialog_->Hit(x, y);
+    return root_ ? root_->Hit(x, y) : nullptr;
 }
 
 void Surface::SetFocusEl(El* e) {
@@ -181,7 +188,7 @@ void Surface::CycleFocus(bool back) {
 }
 
 void Surface::UpdateCursor(float x, float y) {
-    El* e = dialog_ ? dialog_->Hit(x, y) : (root_ ? root_->Hit(x, y) : nullptr);
+    El* e = HitAt(x, y);
     if (!e) {
         SetCursor(LoadCursorW(nullptr, IDC_ARROW));
         return;
@@ -266,7 +273,7 @@ LRESULT Surface::Handle(UINT msg, WPARAM wp, LPARAM lp) {
         float x = (float)GET_X_LPARAM(lp), y = (float)GET_Y_LPARAM(lp);
         mx_ = x;
         my_ = y;
-        El* hit = dialog_ ? dialog_->Hit(x, y) : (root_ ? root_->Hit(x, y) : nullptr);
+        El* hit = HitAt(x, y);
         if (hit != hoverEl_) {
             if (hoverEl_) {
                 hoverEl_->hovered = false;
@@ -280,8 +287,9 @@ LRESULT Surface::Handle(UINT msg, WPARAM wp, LPARAM lp) {
             needsPaint_ = true;
         }
         if (pressEl_) {
-            El* hit2 = dialog_ ? dialog_->Hit(x, y) : (root_ ? root_->Hit(x, y) : nullptr);
+            El* hit2 = HitAt(x, y);
             if (pressEl_) pressEl_->pressed = (hit2 == pressEl_);
+            if (GetKeyState(VK_LBUTTON) & 0x8000) pressEl_->DragTo(x, y);
         }
         UpdateCursor(x, y);
         if (onMouseMove) onMouseMove(x, y);
@@ -289,7 +297,8 @@ LRESULT Surface::Handle(UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_LBUTTONDOWN: {
         float x = (float)GET_X_LPARAM(lp), y = (float)GET_Y_LPARAM(lp);
-        El* hit = dialog_ ? dialog_->Hit(x, y) : (root_ ? root_->Hit(x, y) : nullptr);
+        if (menu_ && !menu_->Hit(x, y)) CloseMenu();
+        El* hit = HitAt(x, y);
         if (!hit) {
             // 顶栏空白处拖动窗口
             RECT rc{};
@@ -310,6 +319,7 @@ LRESULT Surface::Handle(UINT msg, WPARAM wp, LPARAM lp) {
             }
             pressEl_ = hit;
             hit->pressed = true;
+            hit->DragTo(x, y);
             needsPaint_ = true;
         } else {
             SetFocusEl(nullptr);
@@ -319,7 +329,7 @@ LRESULT Surface::Handle(UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_LBUTTONUP: {
         float x = (float)GET_X_LPARAM(lp), y = (float)GET_Y_LPARAM(lp);
-        El* hit = dialog_ ? dialog_->Hit(x, y) : (root_ ? root_->Hit(x, y) : nullptr);
+        El* hit = HitAt(x, y);
         El* was = pressEl_;
         if (was) {
             was->pressed = false;
@@ -335,8 +345,7 @@ LRESULT Surface::Handle(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_MOUSEWHEEL: {
         POINT p{ GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
         ScreenToClient(hwnd_, &p);
-        El* hit = dialog_ ? dialog_->Hit((float)p.x, (float)p.y)
-                          : (root_ ? root_->Hit((float)p.x, (float)p.y) : nullptr);
+        El* hit = HitAt((float)p.x, (float)p.y);
         int delta = GET_WHEEL_DELTA_WPARAM(wp);
         El* cur = hit;
         while (cur) {
@@ -496,5 +505,80 @@ void Surface::CloseDialog() {
     pressEl_ = nullptr;
     Invalidate();
 }
+
+// ---------------------------------------------------------------------------
+// 下拉浮层：卡片 + 阴影，条目行 hover 高亮，选中后关闭
+// ---------------------------------------------------------------------------
+void Surface::OpenMenu(D2D1_RECT_F anchor, const std::vector<std::wstring>& items, int index,
+                       std::function<void(int)> cb) {
+    CloseMenu();
+    const Tokens& t = g_.T();
+    float rowH = t.hControl;
+    float wItem = 0.f;
+    for (auto& s : items) wItem = std::max(wItem, g_.TextWidth(s, t.fBody, t.wRegular));
+    float wMenu = std::max(anchor.right - anchor.left, wItem + t.s8 + t.s5);
+    wMenu = std::min(wMenu, 360.f);
+    float hMenu = items.size() * rowH + t.s2 * 2.f;
+
+    float x = anchor.left;
+    if (x + wMenu > g_.Width() - t.s4) x = g_.Width() - t.s4 - wMenu;
+    float y = anchor.bottom + t.s1;
+    if (y + hMenu > g_.Height() - t.s4) y = anchor.top - t.s1 - hMenu;
+    if (y < t.s4) y = t.s4;
+
+    auto menu = std::make_shared<El>();
+    menu->axis = Axis::Column;
+    menu->gap = 0.f;
+    menu->pad = Insets(t.s2);
+    menu->bg = t.card;
+    menu->border = t.stroke;
+    menu->borderW = t.borderW;
+    menu->radius = t.rControl;
+    menu->hitTest = true;
+    menu->onPaint = [](El& e, Renderer& g) { g.Shadow(e.frame, e.Radius(g.T())); };
+
+    for (size_t i = 0; i < items.size(); ++i) {
+        auto row = std::make_shared<El>();
+        row->axis = Axis::Row;
+        row->cross = Cross::Center;
+        row->pad = Insets(0.f, t.s4);
+        row->h = rowH;
+        row->radius = t.rMicro;
+        row->hitTest = true;
+        std::wstring label = items[i];
+        bool sel = (int)i == index;
+        int idx = (int)i;
+        row->onPaint = [label, sel](El& e, Renderer& g) {
+            const Tokens& tt = g.T();
+            if (e.hovered) g.RRect(e.frame, e.Radius(tt), tt.rowHover);
+            else if (sel) g.RRect(e.frame, e.Radius(tt), tt.rowSelected);
+            g.Text(D2D1::RectF(e.frame.left + tt.s4, e.frame.top, e.frame.right - tt.s4, e.frame.bottom),
+                   label, tt.fBody, sel ? tt.wSemibold : tt.wRegular, tt.text1, HAlign::Left,
+                   VAlign::Middle, true);
+        };
+        row->onClick = [this, idx] {
+            auto cb2 = menuCb_;
+            CloseMenu();
+            if (cb2) cb2(idx);
+        };
+        menu->Add(row);
+    }
+
+    menuRect_ = D2D1::RectF(x, y, x + wMenu, y + hMenu);
+    menuCb_ = cb;
+    menu_ = menu;
+    menu->Arrange(g_, menuRect_);
+    Invalidate();
+}
+
+void Surface::CloseMenu() {
+    if (!menu_) return;
+    menu_.reset();
+    menuCb_ = nullptr;
+    hoverEl_ = nullptr;
+    Invalidate();
+}
+
+Surface* Host() { return gSurface; }
 
 } // namespace ui
