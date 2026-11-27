@@ -10,11 +10,7 @@ if (MSVC)
 endif()
 
 # ---------------- 内置依赖 ----------------
-# VCUI：只出静态库，不建 demo
-set(VCUI_BUILD_DEMO OFF CACHE BOOL "" FORCE)
-set(VCUI_BUILD_SHARED OFF CACHE BOOL "" FORCE)
-set(VCUI_STATIC_RUNTIME OFF CACHE BOOL "" FORCE)
-add_subdirectory(third_party/VCUI EXCLUDE_FROM_ALL)
+# UI 层（原 VCUI）源码已并入 src/ui/kit，由本工程直接编译，不再依赖 third_party/VCUI
 
 # cpploclib：只开需要的模块；curl 用内置的静态安装前缀
 set(CPPLOCLIB_BUILD_DOWNLOAD ON CACHE BOOL "" FORCE)
@@ -60,6 +56,11 @@ target_compile_definitions(md4c PRIVATE _CRT_SECURE_NO_WARNINGS)
 
 # ---------------- 应用 ----------------
 set(VCL_SOURCES
+    src/ui/fw/tokens.cpp
+    src/ui/fw/draw.cpp
+    src/ui/fw/ui.cpp
+    src/ui/fw/shell.cpp
+    src/ui/JavaView.cpp
     src/main.cpp
     src/app/App.cpp
     src/core/Text.cpp
@@ -73,16 +74,8 @@ set(VCL_SOURCES
     src/core/McApi.cpp
     src/core/ModrinthApi.cpp
     src/core/Image.cpp
-    src/core/IconStore.cpp
     src/core/ModWiki.cpp
     src/core/Markdown.cpp
-    src/ui/Common.cpp
-    src/ui/DownloadPage.cpp
-    src/ui/IconImage.cpp
-    src/ui/MarkdownView.cpp
-    src/ui/SettingsPage.cpp
-    src/ui/JavaPage.cpp
-    src/ui/AboutPage.cpp
 )
 
 add_executable(vcl WIN32 ${VCL_SOURCES})
@@ -90,7 +83,6 @@ target_include_directories(vcl PRIVATE src)
 target_compile_definitions(vcl PRIVATE
     UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 target_link_libraries(vcl PRIVATE
-    VCUI::vcui
     XGDL::xgdl
     XGNET::xgnet
     XGCFG::xgcfg
@@ -100,7 +92,7 @@ target_link_libraries(vcl PRIVATE
     XGCRYPTO::xgcrypto
     webp
     md4c
-    d2d1 dwrite dwmapi user32 gdi32 shell32 ole32 oleaut32 imm32
+    d2d1 d3d11 dxgi dxguid dwrite dwmapi user32 gdi32 shell32 ole32 oleaut32 imm32
     uxtheme comdlg32 shlwapi advapi32 windowscodecs)
 
 # resource（方块图标、ModWiki 汉化表）在构建时打进 exe：生成 .rc，用 RT_RCDATA 内嵌，

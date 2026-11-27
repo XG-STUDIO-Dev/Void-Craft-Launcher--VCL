@@ -4,7 +4,7 @@
 
 #include <windows.h>
 #include "xgcfg/xgcfg.h"
-#include "vcui/Surface.h"
+#include "ui/fw/tokens.h"
 
 static int HexColor(const std::wstring& s, unsigned def) {
     std::wstring t = s;
@@ -135,28 +135,5 @@ std::wstring CurrentRootPath(const Settings& s) {
 }
 
 D2D1_COLOR_F AccentColor(const Settings& s) {
-    return vcui::Hex(HexColor(s.accent, 0x0071EA));
-}
-
-void ApplyThemeToSurface(const Settings& s, vcui::Surface* host) {
-    if (!host) return;
-    bool dark = false;
-    if (s.theme == L"dark") dark = true;
-    else if (s.theme == L"auto") {
-        DWORD v = 0;
-        // 读系统"应用模式"：0 浅色 / 1 深色
-        HKEY k = nullptr;
-        if (RegOpenKeyExW(HKEY_CURRENT_USER,
-                          L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                          0, KEY_READ, &k) == ERROR_SUCCESS) {
-            DWORD val = 0, sz = sizeof(val), type = 0;
-            if (RegQueryValueExW(k, L"AppsUseLightTheme", nullptr, &type, (LPBYTE)&val, &sz) == ERROR_SUCCESS)
-                v = val;
-            RegCloseKey(k);
-        }
-        dark = (v == 0);
-    }
-    host->SetTheme(host->Th().pal, dark);
-    D2D1_COLOR_F acc = AccentColor(s);
-    host->SetAccent(acc);
+    return ui::Hex(HexColor(s.accent, 0x0071EA));
 }

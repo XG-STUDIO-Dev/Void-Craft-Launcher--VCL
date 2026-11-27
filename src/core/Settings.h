@@ -27,6 +27,8 @@ struct Settings {
     std::vector<std::wstring> javaExtra; // 手动添加过的 Java 路径（下次启动仍然认识）
     std::wstring javaDir;                // 自定义的 Java 安装/下载目录（空 = 启动器 java 目录）
     std::wstring cacheDir;               // 空 = 用默认缓存目录
+    int bgKind = 0;                      // 0 渐变 / 1 纯色 / 2 图片
+    std::wstring bgImage;                // bgKind == 2 时的本地图片
 };
 
 bool LoadSettings(Settings& out, std::string* err = nullptr);
@@ -37,7 +39,3 @@ std::wstring CurrentRootPath(const Settings& s);
 
 // 强调色（#RRGGBB）→ D2D1 颜色
 D2D1_COLOR_F AccentColor(const Settings& s);
-
-// 界面设置里改主题/强调色后统一调用这个，把值落到 Surface
-namespace vcui { class Surface; }
-void ApplyThemeToSurface(const Settings& s, vcui::Surface* host);
