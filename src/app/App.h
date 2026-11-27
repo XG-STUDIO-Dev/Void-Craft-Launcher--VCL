@@ -5,6 +5,7 @@
 
 #include "core/AsyncHttp.h"
 #include "core/Downloader.h"
+#include "core/ModWiki.h"
 #include "core/Settings.h"
 #include "ui/UiCtx.h"
 #include "ui/fw/shell.h"
@@ -13,6 +14,7 @@ namespace vcl {
 
 class JavaView;
 class SettingsView;
+class DownloadView;
 
 class App {
 public:
@@ -45,6 +47,8 @@ private:
 
     std::shared_ptr<JavaView> java_;
     std::shared_ptr<SettingsView> settingsView_;
+    std::shared_ptr<DownloadView> downloadView_;
+    ModWiki wiki_;
 
     ui::Ptr root_, titleBar_, rail_, railList_, contentHost_, contentCard_, statusBar_;
     ui::Ptr statusText_, statusUser_, statusTask_, statusDir_;

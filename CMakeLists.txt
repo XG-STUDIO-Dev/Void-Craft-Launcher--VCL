@@ -63,6 +63,7 @@ set(VCL_SOURCES
     src/ui/JavaView.cpp
     src/ui/Kit.cpp
     src/ui/Pages.cpp
+    src/ui/DownloadView.cpp
     src/ui/SettingsView.cpp
     src/main.cpp
     src/app/App.cpp

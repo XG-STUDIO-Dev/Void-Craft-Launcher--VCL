@@ -23,5 +23,8 @@ inline const wchar_t* More      = L"M6 12H6.2M12 12H12.2M18 12H18.2";
 inline const wchar_t* Globe     = L"M12 3C7.03 3 3 7.03 3 12C3 16.97 7.03 21 12 21C16.97 21 21 16.97 21 12C21 7.03 16.97 3 12 3ZM3 12H21M12 3C15 6 15 18 12 21C9 18 9 6 12 3";
 inline const wchar_t* Chevron   = L"M7 10L12 15L17 10";
 inline const wchar_t* Image     = L"M3 6H21V18H3ZM3 15L9 10L14 14L18 11L21 13";
+inline const wchar_t* Back      = L"M15 5L8 12L15 19";
+inline const wchar_t* Forward   = L"M10 5L17 12L10 19";
+inline const wchar_t* Grid2     = L"M4 4H9V9H4ZM4 15H9V20H4ZM15 4H20V9H15ZM15 15H20V20H15Z";
 
 } // namespace ui::ic

@@ -3,6 +3,7 @@
 #include "core/Paths.h"
 #include "core/Text.h"
 #include "ui/JavaView.h"
+#include "ui/DownloadView.h"
 #include "ui/Pages.h"
 #include "ui/SettingsView.h"
 #include "ui/fw/icons.h"
@@ -115,6 +116,15 @@ App::App() {
     };
     java_ = std::make_shared<JavaView>(&ctx_);
     settingsView_ = std::make_shared<SettingsView>(&ctx_);
+    downloadView_ = std::make_shared<DownloadView>(&ctx_);
+    wiki_.LoadEmbedded();
+    ctx_.wiki = &wiki_;
+    ctx_.clearCache = [] {
+        ClearTree(HttpCacheDir());
+        ClearTree(IconCacheDir());
+        EnsureDir(HttpCacheDir());
+        EnsureDir(IconCacheDir());
+    };
 }
 
 App::~App() = default;
@@ -159,7 +169,30 @@ int App::Run() {
     BuildShell();
 
     surface_.onFrame = [this](float dt) {
+        // 常驻泵：网络回调、下载进度都靠这里推进（缺了它异步请求永远不落地）
+        bool fired = http_.Pump();
+        dl_->Tick();
         bool busy = java_ && java_->Tick();
+        busy = busy || fired;
+        for (auto& ev : dl_->TakeEvents()) {
+            busy = true;
+            if (ev.kind == xgdl::EventKind::Completed)
+                Say(L"下载完成：" + ev.path, Tone::Success);
+            else if (ev.kind == xgdl::EventKind::Failed)
+                Say(L"下载失败：" + ev.message, Tone::Danger);
+        }
+        auto prog = dl_->Progress();
+        std::wstring taskText = (prog.active || prog.queued)
+                                    ? WFormat(L"正在下载 %u 个 · 队列 %u · %s", prog.active,
+                                              prog.queued,
+                                              (HumanBytes((long long)prog.bytesPerSec) + L"/s")
+                                                  .c_str())
+                                    : std::wstring(L"任务 0");
+        if (auto* tb = dynamic_cast<ui::TextBlock*>(statusTask_.get());
+            tb && tb->text != taskText) {
+            tb->text = taskText;
+            busy = true;
+        }
         if (toastLife_ > 0.f) {
             toastLife_ -= dt;
             if (toastLife_ <= 0.f) {
@@ -386,6 +419,8 @@ void App::RebuildContent() {
         contentCard_->Add(java_->Build());
     } else if (page_ == 4) {
         contentCard_->Add(settingsView_->Build(sub_));
+    } else if (page_ == 2) {
+        contentCard_->Add(downloadView_->Build(sub_));
     } else if (page_ == 0) {
         contentCard_->Add(pages::Home(&ctx_));
     } else if (page_ == 1) {

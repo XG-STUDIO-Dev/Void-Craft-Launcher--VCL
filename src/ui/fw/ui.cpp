@@ -39,25 +39,29 @@ D2D1_SIZE_F El::Measure(Renderer& g, float availW, float availH) {
         ch = h >= 0 ? h : (fillHost ? inH : 0.f);
     } else if (axis == Axis::Row) {
         float sum = 0, maxH = 0;
-        float gaps = gap * (float)(kids.size() - 1);
+        int vis = 0;
         for (auto& k : kids) {
+            if (!k->visible) continue;
+            ++vis;
             D2D1_SIZE_F ks = k->Measure(g, inW, inH);
             k->measured = ks;
             sum += k->w >= 0 ? k->w : (k->grow > 0 ? 0.f : ks.width);
             maxH = std::max(maxH, k->h >= 0 ? k->h : ks.height);
         }
-        cw = sum + gaps;
+        cw = sum + gap * (float)std::max(0, vis - 1);
         ch = maxH;
     } else {
         float sum = 0, maxW = 0;
-        float gaps = gap * (float)(kids.size() - 1);
+        int vis = 0;
         for (auto& k : kids) {
+            if (!k->visible) continue;
+            ++vis;
             D2D1_SIZE_F ks = k->Measure(g, inW, inH);
             k->measured = ks;
             sum += k->h >= 0 ? k->h : (k->grow > 0 ? 0.f : ks.height);
             maxW = std::max(maxW, k->w >= 0 ? k->w : ks.width);
         }
-        ch = sum + gaps;
+        ch = sum + gap * (float)std::max(0, vis - 1);
         cw = maxW;
     }
     cw += pad.l + pad.r;
@@ -76,12 +80,14 @@ void El::Arrange(Renderer& g, D2D1_RECT_F r) {
 
     float innerW = content.right - content.left;
     float innerH = content.bottom - content.top;
-    float n = (float)kids.size();
-    float gaps = gap * (n - 1);
+    int nVis = 0;
+    for (auto& k : kids) if (k->visible) ++nVis;
+    float gaps = gap * (float)std::max(0, nVis - 1);
 
     if (axis == Axis::Row) {
         float fixed = 0.f, totalGrow = 0.f;
         for (auto& k : kids) {
+            if (!k->visible) continue;
             if (k->w >= 0) fixed += k->w;
             else if (k->grow > 0) totalGrow += k->grow;
             else fixed += k->measured.width;
@@ -98,6 +104,7 @@ void El::Arrange(Renderer& g, D2D1_RECT_F r) {
         }
         for (size_t i = 0; i < kids.size(); ++i) {
             auto& k = kids[i];
+            if (!k->visible) continue;
             float kw = k->w >= 0 ? k->w : (k->grow > 0 ? (totalGrow > 0 ? free * k->grow / totalGrow : 0)
                                                         : k->measured.width);
             kw = Clamp(kw, k->minW, k->maxW);
@@ -115,6 +122,7 @@ void El::Arrange(Renderer& g, D2D1_RECT_F r) {
     } else {
         float fixed = 0.f, totalGrow = 0.f;
         for (auto& k : kids) {
+            if (!k->visible) continue;
             if (k->h >= 0) fixed += k->h;
             else if (k->grow > 0) totalGrow += k->grow;
             else fixed += k->measured.height;
@@ -130,6 +138,7 @@ void El::Arrange(Renderer& g, D2D1_RECT_F r) {
             free = 0;
         }
         for (auto& k : kids) {
+            if (!k->visible) continue;
             float kh = k->h >= 0 ? k->h : (k->grow > 0 ? (totalGrow > 0 ? free * k->grow / totalGrow : 0)
                                                         : k->measured.height);
             kh = Clamp(kh, k->minH, k->maxH);
@@ -598,13 +607,20 @@ Ptr ChipBtn(const std::wstring& text, bool selected, std::function<void()> cb) {
 
 // ---------------------------------------------------------------------------
 D2D1_SIZE_F ScrollBox::Measure(Renderer& g, float aw, float ah) {
-    float inW = aw - pad.l - pad.r;
-    if (inW < 0) inW = 0;
+    float outerW = w >= 0 ? w : aw;
+    float availH = h >= 0 ? h : ah;
+    float inW = std::max(0.f, outerW - pad.l - pad.r);
     D2D1_SIZE_F kids = body ? body->Measure(g, inW, 1e6f) : D2D1_SIZE_F{ 0, 0 };
+    // 内容超出视口时要扣掉滚动条宽度再量一次，否则换行按错误的宽度算，末行会被切掉
+    const Tokens& tk = g.T();
+    if (kids.height > availH - pad.t - pad.b && inW > tk.scrollW) {
+        inW = std::max(0.f, inW - tk.scrollW);
+        kids = body ? body->Measure(g, inW, 1e6f) : D2D1_SIZE_F{ 0, 0 };
+    }
     if (body) body->measured = kids;
     contentH = kids.height;
-    if (w >= 0) inW = w - pad.l - pad.r;
-    D2D1_SIZE_F res{ w >= 0 ? w : aw, h >= 0 ? h : std::max(0.f, std::min(kids.height, ah)) };
+    innerW_ = inW;
+    D2D1_SIZE_F res{ outerW, h >= 0 ? h : std::max(0.f, std::min(kids.height, availH)) };
     measured = res;
     return res;
 }
@@ -616,7 +632,7 @@ void ScrollBox::Arrange(Renderer& g, D2D1_RECT_F r) {
     float maxOff = std::max(0.f, contentH - (content.bottom - content.top));
     offset = Clamp(offset, 0.f, maxOff);
     if (body) {
-        D2D1_RECT_F br{ content.left, content.top - offset, content.left + innerW,
+        D2D1_RECT_F br{ content.left, content.top - offset, content.left + innerW_,
                         content.top - offset + contentH };
         body->Arrange(g, br);
     }
@@ -910,4 +926,82 @@ Ptr SwatchBtn(D2D1_COLOR_F c, bool active, std::function<void()> cb) {
     s->onClick = cb;
     return s;
 }
-} // namespace ui
+
+// ---------------------------------------------------------------------------
+D2D1_SIZE_F VirtualList::Measure(Renderer& g, float aw, float ah) {
+    D2D1_SIZE_F res{ w >= 0 ? w : aw, h >= 0 ? h : ah };
+    measured = res;
+    return res;
+}
+
+void VirtualList::Arrange(Renderer& g, D2D1_RECT_F r) {
+    frame = r;
+    content = r;
+    float innerW = r.right - r.left;
+    float innerH = r.bottom - r.top;
+    float step = rowH + gap;
+    float total = (float)count * step - (count > 0 ? gap : 0.f);
+    float maxOff = std::max(0.f, total - innerH);
+    offset = Clamp(offset, 0.f, maxOff);
+
+    kids.clear();
+    if (count <= 0 || step <= 0.f) return;
+    int first = (int)(offset / step);
+    int last = (int)((offset + innerH) / step);
+    first = std::max(0, first);
+    last = std::min(count - 1, last);
+    for (int i = first; i <= last; ++i) {
+        Ptr row;
+        auto it = cache_.find(i);
+        if (it != cache_.end()) row = it->second;
+        else if (build) {
+            row = build(i);
+            if (row) cache_[i] = row;
+        }
+        if (!row) continue;
+        row->parent = this;
+        D2D1_SIZE_F ms = row->Measure(g, innerW, step);
+        row->measured = ms;
+        float y = content.top + (float)i * step - offset;
+        row->Arrange(g, D2D1::RectF(content.left, y, content.left + innerW, y + rowH));
+        kids.push_back(row);
+    }
+}
+
+void VirtualList::PaintSelf(Renderer& g) {
+    const Tokens& t = g.T();
+    float innerH = content.bottom - content.top;
+    float step = rowH + gap;
+    float total = (float)count * step - (count > 0 ? gap : 0.f);
+    float maxOff = total - innerH;
+    if (maxOff > 4.f) {
+        float bar = std::max(24.f, innerH * innerH / std::max(1.f, total));
+        float pos = (innerH - bar) * (offset / maxOff);
+        D2D1_RECT_F sr{ frame.right - t.scrollW - 2.f, content.top + pos,
+                        frame.right - 2.f, content.top + pos + bar };
+        g.RRect(sr, t.scrollW * .5f, Alpha(t.text3, .35f));
+    }
+}
+
+bool VirtualList::Wheel(float dy, float x, float y) {
+    if (!Inside(x, y)) return false;
+    float innerH = content.bottom - content.top;
+    float step = rowH + gap;
+    float total = (float)count * step - (count > 0 ? gap : 0.f);
+    if (total - innerH <= 0.f) return false;
+    ScrollBy(dy);
+    return true;
+}
+
+void VirtualList::ScrollBy(float dy) {
+    float innerH = content.bottom - content.top;
+    float step = rowH + gap;
+    float total = (float)count * step - (count > 0 ? gap : 0.f);
+    offset = Clamp(offset + dy, 0.f, std::max(0.f, total - innerH));
+}
+
+void VirtualList::Reset() {
+    cache_.clear();
+    kids.clear();
+    offset = 0.f;
+}} // namespace ui

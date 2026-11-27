@@ -102,6 +102,10 @@ void Surface::SetRoot(Ptr root) {
 }
 
 void Surface::Relayout() {
+    // 树可能已经被重建：旧的悬停/按下/焦点指针会变成野指针
+    hoverEl_ = nullptr;
+    pressEl_ = nullptr;
+    focus_ = nullptr;
     Layout();
 }
 
@@ -351,6 +355,12 @@ LRESULT Surface::Handle(UINT msg, WPARAM wp, LPARAM lp) {
         while (cur) {
             if (auto* sb = dynamic_cast<ScrollBox*>(cur)) {
                 sb->ScrollBy(-delta * 0.6f);
+                needsPaint_ = true;
+                Invalidate();
+                break;
+            }
+            if (auto* vl = dynamic_cast<VirtualList*>(cur)) {
+                vl->ScrollBy(-delta * 0.6f);
                 needsPaint_ = true;
                 Invalidate();
                 break;

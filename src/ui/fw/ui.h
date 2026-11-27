@@ -2,6 +2,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "ui/fw/draw.h"
@@ -247,6 +248,7 @@ class ScrollBox : public El {
 public:
     float offset = 0.f;
     float contentH = 0.f;
+    float innerW_ = 0.f;     // 扣掉滚动条后的可用宽度
     ScrollBox() { clip = true; fillHost = true; }
     D2D1_SIZE_F Measure(Renderer& g, float aw, float ah) override;
     void Arrange(Renderer& g, D2D1_RECT_F r) override;
@@ -257,6 +259,24 @@ public:
 };
 
 Ptr Scroll(Ptr content);
+
+// 虚拟列表：只建视口内的行，上千条也不卡（详情页文件列表就靠它）
+class VirtualList : public El {
+public:
+    float rowH = 48.f, gap = 0.f;
+    int count = 0;
+    float offset = 0.f;
+    std::function<Ptr(int)> build;      // 第 i 行的内容（会按 index 缓存）
+    VirtualList() { clip = true; fillHost = true; }
+    D2D1_SIZE_F Measure(Renderer& g, float aw, float ah) override;
+    void Arrange(Renderer& g, D2D1_RECT_F r) override;
+    void PaintSelf(Renderer& g) override;
+    bool Wheel(float dy, float x, float y);
+    void ScrollBy(float dy);
+    void Reset();
+private:
+    std::unordered_map<int, Ptr> cache_;
+};
 
 // 输入框（Fluent2 单行，带 caret）
 class Input : public El {
