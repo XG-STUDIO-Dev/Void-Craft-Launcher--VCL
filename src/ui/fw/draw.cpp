@@ -204,6 +204,7 @@ void Renderer::SetBackground(const Background& bg) {
     if (bg_.image != imgPath_) {
         imgPath_ = bg_.image;
         if (imgBmp_) { imgBmp_->Release(); imgBmp_ = nullptr; }
+
         if (!bg_.image.empty()) {
             auto img = LoadBitmap(bg_.image);
             if (img && img->bmp) {
@@ -252,11 +253,11 @@ bool Renderer::BuildBackdrop() {
         D2D1_RECT_F dst{ (w_ - dw) * .5f, (h_ - dh) * .5f, (w_ - dw) * .5f + dw,
                          (h_ - dh) * .5f + dh };
         dc2_->DrawBitmap(imgBmp_, dst, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-        if (bg_.imageDim > 0.f)
-            dc2_->FillRectangle(D2D1::RectF(0, 0, w_, h_), [&] {
-                dc_->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, bg_.imageDim), &brush_);
-                return brush_;
-            }());
+        if (bg_.imageDim > 0.f) {
+            ComPtr<ID2D1SolidColorBrush> dimBrush;
+            dc2_->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, bg_.imageDim), &dimBrush);
+            if (dimBrush) dc2_->FillRectangle(D2D1::RectF(0, 0, w_, h_), dimBrush.Get());
+        }
     } else if (bg_.kind == BgKind::Gradient) {
         ComPtr<ID2D1GradientStopCollection> stops;
         D2D1_GRADIENT_STOP gs[2] = { { 0.f, bg_.from }, { 1.f, bg_.to } };

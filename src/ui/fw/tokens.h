@@ -21,6 +21,7 @@ struct Tokens {
 
     // 层次（Fluent2 的 base / layer / card / overlay）
     D2D1_COLOR_F bgBase{}, bgLayer{}, card{}, cardHover{}, cardPress{}, cardSubtle{};
+    D2D1_COLOR_F titleBg{}, railBg{};   // 标题栏 / 二级导航 / 内容区三种底色
     D2D1_COLOR_F stroke{}, strokeStrong{}, control{}, controlHover{}, controlPress{};
     D2D1_COLOR_F text1{}, text2{}, text3{}, textInv{};
     D2D1_COLOR_F accent{}, accentHover{}, accentPress{}, accentSubtle{}, onAccent{};
@@ -39,7 +40,8 @@ struct Tokens {
           s8 = 24.f, s9 = 32.f, s10 = 40.f;
 
     // 尺寸
-    float hControl = 32.f;   // 标准按钮/输入框
+    float hControl = 32.f;
+    float titleH = 40.f;        // 标题栏高度   // 标准按钮/输入框
     float hControlSm = 24.f; // 行内小控件
     float hRow = 48.f;       // 列表行
     float hTitleBar = 44.f;
@@ -80,6 +82,10 @@ struct Tokens {
         float tint = .62f;        // 底色不透明度
         D2D1_COLOR_F tintColor{ 1.f, 1.f, 1.f, 1.f };
     } acrylic;
+
+    // 控件级材质：输入框 / 普通按钮也走亚克力，只留一点点透明度，保证字清楚
+    bool ctlMaterial = false;
+    float ctlTint = .88f;
 
     struct {
         float blur = 30.f;

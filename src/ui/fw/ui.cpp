@@ -313,7 +313,20 @@ void Button::PaintSelf(Renderer& g) {
         ink = t.text1;
         line = t.stroke;
     }
-    if (fill.a > 0) g.RRect(frame, rad, fill);
+    if (t.ctlMaterial && !disabled && kind == Btn::Standard) {
+        Backdrop p;
+        p.blur = t.acrylic.blur;
+        p.darken = t.acrylic.darken;
+        p.saturation = t.acrylic.saturation;
+        p.noise = t.acrylic.noise;
+        p.tint = t.ctlTint;
+        p.tintColor = fill.a > 0 ? fill : t.control;
+        p.border = t.acrylic.border;
+        p.borderColor = line.a > 0 ? line : t.stroke;
+        g.Material(frame, rad, p);
+    } else if (fill.a > 0) {
+        g.RRect(frame, rad, fill);
+    }
     if (line.a > 0) g.RRectStroke(frame, rad, line, t.borderW);
     if (focused && !disabled)
         g.RRectStroke(frame, rad, Alpha(t.accent, .9f), t.focusW);
@@ -689,7 +702,19 @@ void Input::PaintSelf(Renderer& g) {
     const Tokens& t = g.T();
     float rad = Radius(t);
     D2D1_COLOR_F fill = disabled ? t.cardSubtle : t.control;
-    g.RRect(frame, rad, fill);
+    if (t.ctlMaterial && !disabled) {
+        Backdrop p;
+        p.blur = t.acrylic.blur;
+        p.darken = t.acrylic.darken;
+        p.saturation = t.acrylic.saturation;
+        p.noise = t.acrylic.noise;
+        p.tint = t.ctlTint;
+        p.tintColor = fill;
+        p.border = 0.f;
+        g.Material(frame, rad, p);
+    } else {
+        g.RRect(frame, rad, fill);
+    }
     D2D1_COLOR_F line = focused ? t.accent : (hovered ? t.strokeStrong : t.stroke);
     g.RRectStroke(frame, rad, line, focused ? t.borderW * 1.5f : t.borderW);
     D2D1_RECT_F tr = frame;

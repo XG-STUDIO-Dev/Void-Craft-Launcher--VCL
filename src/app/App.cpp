@@ -19,47 +19,41 @@ namespace {
 
 using ui::Ptr;
 
-// 顶部主导航：选中 = 浅底胶囊 + 文字加重 + 底部 2px 强调条
+// 顶部一级导航：Fluent 2 胶囊，选中 accentSoft + accent 文字，高度 30，圆角 6
 struct NavButton : ui::El {
     std::wstring text;
     bool selected = false;
     NavButton() {
         hitTest = true;
         focusable = true;
-        radius = 4.f;
-        h = 34.f;
+        radius = 6.f;
+        h = 30.f;
     }
     D2D1_SIZE_F Measure(ui::Renderer& g, float, float) override {
         const ui::Tokens& t = g.T();
-        float tw = g.TextWidth(text, t.fBody, t.wMedium);
-        D2D1_SIZE_F r{ tw + t.s6 * 2, h };
+        float tw = g.TextWidth(text, t.fBody, t.wSemibold);
+        D2D1_SIZE_F r{ tw + t.s6 * 2.f, h };
         measured = r;
         return r;
     }
     void PaintSelf(ui::Renderer& g) override {
         const ui::Tokens& t = g.T();
         if (selected) g.RRect(frame, Radius(t), t.accentSubtle);
-        else if (hoverT > .01f)
-            g.RRect(frame, Radius(t), ui::Alpha(t.rowHover, t.rowHover.a * hoverT));
+        else if (hoverT > .01f) g.RRect(frame, Radius(t), ui::Alpha(t.rowHover, hoverT));
         g.Text(frame, text, t.fBody, selected ? t.wSemibold : t.wRegular,
                selected ? t.accent : t.text2, ui::HAlign::Center, ui::VAlign::Middle);
     }
 };
 
-// 侧栏二级导航：选中 = 强调色浅底 + 左侧 3px 竖条
+// 侧栏二级导航：高度 34、左内边距 14，选中 accentSoft + 左侧 3px 竖条（与 VCUI 一致）
 struct RailItem : ui::El {
     std::wstring text;
-    const wchar_t* icon = nullptr;
     bool selected = false;
     RailItem() {
         hitTest = true;
         focusable = true;
         radius = 4.f;
-        h = 36.f;
-        axis = ui::Axis::Row;
-        cross = ui::Cross::Center;
-        gap = 10.f;
-        pad = ui::Insets(0.f, 12.f);
+        h = 34.f;
     }
     D2D1_SIZE_F Measure(ui::Renderer& g, float aw, float) override {
         D2D1_SIZE_F r{ aw, h };
@@ -68,27 +62,55 @@ struct RailItem : ui::El {
     }
     void PaintSelf(ui::Renderer& g) override {
         const ui::Tokens& t = g.T();
-        if (selected) g.RRect(frame, Radius(t), t.rowSelected);
-        else if (hoverT > .01f)
-            g.RRect(frame, Radius(t), ui::Alpha(t.rowHover, t.rowHover.a * hoverT));
+        if (selected) g.RRect(frame, Radius(t), t.accentSubtle);
+        else if (hoverT > .01f) g.RRect(frame, Radius(t), ui::Alpha(t.rowHover, hoverT));
         if (selected)
-            g.FillRect(D2D1::RectF(frame.left + 1.f, frame.top + 9.f, frame.left + 3.f,
-                                   frame.bottom - 9.f),
+            g.FillRect(D2D1::RectF(frame.left + 0.f, frame.top + 6.f, frame.left + 3.f,
+                                   frame.bottom - 6.f),
                        t.accent);
-        D2D1_COLOR_F ink = selected ? t.text1 : t.text2;
-        float x = frame.left + 12.f;
-        if (icon) {
-            g.Path(D2D1::RectF(x, (frame.top + frame.bottom) * .5f - t.iconSm * .5f, x + t.iconSm,
-                               (frame.top + frame.bottom) * .5f + t.iconSm * .5f),
-                   icon, selected ? t.accent : t.text3, 1.4f);
-            x += t.iconSm + 10.f;
-        }
-        g.Text(D2D1::RectF(x, frame.top, frame.right - 8.f, frame.bottom), text, t.fBody,
-               selected ? t.wSemibold : t.wRegular, ink, ui::HAlign::Left, ui::VAlign::Middle, true);
+        g.Text(D2D1::RectF(frame.left + 14.f, frame.top, frame.right - 12.f, frame.bottom), text,
+               t.fBody, selected ? t.wSemibold : t.wRegular,
+               selected ? t.accent : ui::Mix(t.text2, t.textInv, hoverT * 0.f),
+               ui::HAlign::Left, ui::VAlign::Middle, true);
     }
 };
 
-bool SystemDark() {
+// 标题栏按钮：46×40、无圆角、悬停亮底，关闭悬停红底白叉（Win11 语义）
+struct WindowBtn : ui::El {
+    const wchar_t* icon = nullptr;
+    bool danger = false;
+    WindowBtn() {
+        hitTest = true;
+        focusable = false;
+        radius = 0.f;
+        w = 46.f;
+    }
+    D2D1_SIZE_F Measure(ui::Renderer& g, float, float) override {
+        D2D1_SIZE_F r{ 46.f, g.T().titleH };
+        measured = r;
+        return r;
+    }
+    void PaintSelf(ui::Renderer& g) override {
+        const ui::Tokens& t = g.T();
+        float hv = hoverT;
+        D2D1_COLOR_F ink = t.text2;
+        if (danger) {
+            if (hv > .01f) g.FillRect(frame, ui::Alpha(ui::Hex(0xC42B1C), hv));
+            ink = ui::Mix(t.text2, ui::Hex(0xFFFFFF), hv);
+        } else if (hv > .01f) {
+            g.FillRect(frame, ui::Alpha(t.rowHover, hv));
+            ink = ui::Mix(t.text2, t.text1, hv);
+        }
+        float s = 10.f;
+        g.Path(D2D1::RectF((frame.left + frame.right) * .5f - s * .5f,
+                           (frame.top + frame.bottom) * .5f - s * .5f,
+                           (frame.left + frame.right) * .5f + s * .5f,
+                           (frame.top + frame.bottom) * .5f + s * .5f),
+               icon, ink, 1.f);
+    }
+};
+
+bool SystemDark() {bool SystemDark() {
     DWORD v = 1, sz = sizeof(v);
     RegGetValueW(HKEY_CURRENT_USER,
                  L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
@@ -239,7 +261,7 @@ void App::BuildShell() {
 
     auto host = ui::Col(0.f);
     host->grow = 1.f;
-    host->pad = ui::Insets(tk_.s6);
+    host->pad = ui::Insets(tk_.s5, tk_.s5, tk_.s5, tk_.s5);
     contentHost_ = BuildContentHost();
     host->Add(ui::Grow(contentHost_, 1.f));
     body->Add(host);
@@ -258,30 +280,34 @@ Ptr App::BuildTitleBar() {
     auto bar = std::make_shared<ui::El>();
     bar->axis = ui::Axis::Row;
     bar->cross = ui::Cross::Center;
-    bar->h = 44.f;
-    bar->pad = ui::Insets(0.f, tk_.s5, 0.f, tk_.s3);
-    bar->gap = tk_.s3;
+    bar->h = tk_.titleH;
+    bar->bg = tk_.titleBg;
     bar->hitTest = true;
+    bar->gap = 0.f;
     bar->onPaint = [](ui::El& e, ui::Renderer& g) {
-        const ui::Tokens& t = g.T();
-        g.FillRect(D2D1::RectF(e.frame.left, e.frame.bottom - t.borderW, e.frame.right, e.frame.bottom),
-                   t.stroke);
+        if (e.bg.a > 0) g.FillRect(e.frame, e.bg);
     };
     bar->onClick = [this] {
         ReleaseCapture();
         SendMessageW(surface_.Hwnd(), WM_NCLBUTTONDOWN, HTCAPTION, 0);
     };
+    // 双击整条空白处 = 最大化/还原
+    bar->onDoubleClick = [this] {
+        ShowWindow(surface_.Hwnd(), IsZoomed(surface_.Hwnd()) ? SW_RESTORE : SW_MAXIMIZE);
+    };
 
     auto name = std::make_shared<ui::TextBlock>();
     name->text = L"Void Craft Launcher";
-    name->size = tk_.fBody;
-    name->weight = tk_.wSemibold;
-    name->color = tk_.text1;
+    name->size = tk_.fCaption;      // VCUI 是 12px 次要色，不是粗体标题
+    name->weight = tk_.wRegular;
+    name->color = tk_.text2;
+    name->pad = ui::Insets(0.f, tk_.s6, 0.f, tk_.s6);
+    name->w = 168.f;
     bar->Add(name);
 
-    auto gap = std::make_shared<ui::El>();
-    gap->w = tk_.s8;
-    bar->Add(gap);
+    auto sp1 = std::make_shared<ui::El>();
+    sp1->grow = 1.f;
+    bar->Add(sp1);
 
     const wchar_t* labels[6] = { L"主页", L"版本", L"下载", L"管理", L"设置", L"更多" };
     navBtns_.clear();
@@ -296,18 +322,25 @@ Ptr App::BuildTitleBar() {
     }
     bar->Add(nav);
 
-    auto sp = std::make_shared<ui::El>();
-    sp->grow = 1.f;
-    bar->Add(sp);
+    auto sp2 = std::make_shared<ui::El>();
+    sp2->grow = 1.f;
+    bar->Add(sp2);
 
-    auto min = ui::IconButton(ui::ic::Min, 30.f);
+    auto min = std::make_shared<WindowBtn>();
+    min->icon = ui::ic::Min;
     min->onClick = [this] { ShowWindow(surface_.Hwnd(), SW_MINIMIZE); };
-    auto max = ui::IconButton(IsZoomed(surface_.Hwnd()) ? ui::ic::Restore : ui::ic::Max, 30.f);
+    auto max = std::make_shared<WindowBtn>();
+    max->icon = IsZoomed(surface_.Hwnd()) ? ui::ic::Restore : ui::ic::Max;
     max->onClick = [this] {
         ShowWindow(surface_.Hwnd(), IsZoomed(surface_.Hwnd()) ? SW_RESTORE : SW_MAXIMIZE);
     };
-    auto close = ui::IconButton(ui::ic::Close, 30.f);
+    auto close = std::make_shared<WindowBtn>();
+    close->icon = ui::ic::Close;
+    close->danger = true;
     close->onClick = [this] { PostMessageW(surface_.Hwnd(), WM_CLOSE, 0, 0); };
+    winMin_ = min;
+    winMax_ = max;
+    winClose_ = close;
     bar->Add(min);
     bar->Add(max);
     bar->Add(close);
@@ -315,15 +348,27 @@ Ptr App::BuildTitleBar() {
 }
 
 Ptr App::BuildRail() {
-    auto rail = ui::Col(2.f);
+    auto rail = std::make_shared<ui::El>();
+    rail->axis = ui::Axis::Column;
     rail->w = tk_.navRail;
-    rail->pad = ui::Insets(tk_.s5, tk_.s2, tk_.s5, tk_.s3);
+    rail->bg = tk_.railBg;
+    rail->pad = ui::Insets(tk_.s3, tk_.s2, tk_.s3, tk_.s2);
+    // 右侧 1px 分割线 + 3 层渐隐阴影，和内容区彻底分开
     rail->onPaint = [](ui::El& e, ui::Renderer& g) {
         const ui::Tokens& t = g.T();
-        g.FillRect(D2D1::RectF(e.frame.right - t.borderW, e.frame.top, e.frame.right, e.frame.bottom),
+        if (e.bg.a > 0) g.FillRect(e.frame, e.bg);
+        for (int i = 0; i < 3; ++i) {
+            float w = t.borderW;
+            float a = .07f * (1.f - (float)i / 3.f);
+            g.FillRect(D2D1::RectF(e.frame.right + (float)i * 2.f, e.frame.top,
+                                   e.frame.right + (float)i * 2.f + w, e.frame.bottom),
+                       ui::Alpha(ui::Hex(0x000000), a));
+        }
+        g.FillRect(D2D1::RectF(e.frame.right, e.frame.top, e.frame.right + t.borderW, e.frame.bottom),
                    t.stroke);
     };
     railList_ = ui::Col(2.f);
+    railList_->pad = ui::Insets(tk_.s3, 0.f, 0.f, 0.f);
     rail->Add(railList_);
     return rail;
 }
@@ -336,10 +381,10 @@ Ptr App::BuildContentHost() {
     card->border = tk_.stroke;
     card->borderW = tk_.borderW;
     card->grow = 1.f;
+    card->onPaint = [](ui::El& e, ui::Renderer& g) { g.Shadow(e.frame, e.Radius(g.T())); };
     contentCard_ = card;
     return card;
 }
-
 Ptr App::BuildStatusBar() {
     auto bar = std::make_shared<ui::El>();
     bar->axis = ui::Axis::Row;
@@ -347,7 +392,7 @@ Ptr App::BuildStatusBar() {
     bar->h = 30.f;
     bar->pad = ui::Insets(0.f, tk_.s5);
     bar->gap = tk_.s6;
-    bar->bg = tk_.accent;
+    bar->bg = settings_.statusAccent ? tk_.accent : D2D1_COLOR_F{ 0, 0, 0, 0 };
     bar->onPaint = [](ui::El& e, ui::Renderer& g) {
         if (e.bg.a > 0) g.FillRect(e.frame, e.bg);
     };
@@ -378,40 +423,46 @@ Ptr App::BuildStatusBar() {
 }
 
 void App::RebuildRail() {
-    if (!railList_) return;
+    if (!railList_ || !rail_) return;
     railList_->Clear();
-    std::vector<std::pair<std::wstring, const wchar_t*>> items;
-    if (page_ == 3)
-        items = { { L"实例", ui::ic::Box }, { L"Mod", ui::ic::Puzzle }, { L"存档", ui::ic::Folder },
-                  { L"Java", ui::ic::Cup } };
-    else if (page_ == 4) items = { { L"界面", ui::ic::Image }, { L"全局", ui::ic::Settings } };
-    else if (page_ == 5) items = { { L"关于", ui::ic::Info }, { L"许可", ui::ic::Star } };
-    else if (page_ == 1) items = { { L"全部版本", ui::ic::List } };
-    else if (page_ == 0) items = { { L"概览", ui::ic::Home } };
-    else
-        items = { { L"游戏版本", ui::ic::List }, { L"模组", ui::ic::Puzzle },
-                  { L"整合包", ui::ic::Grid }, { L"光影包", ui::ic::Image } };
 
-    for (size_t i = 0; i < items.size(); ++i) {
-        auto it = std::make_shared<RailItem>();
-        it->text = items[i].first;
-        it->icon = items[i].second;
-        it->selected = ((int)i == sub_);
-        int idx = (int)i;
-        it->onClick = [this, idx] {
-            sub_ = idx;
-            RebuildRail();
-            RebuildContent();
-            surface_.Relayout();
-            surface_.Invalidate();
-        };
-        railList_->Add(it);
+    // 主页没有二级导航，整条侧栏收起（和 VCUI 一致）
+    static const wchar_t* const kSubs[6][6] = {
+        { nullptr },
+        { L"已安装", L"启动记录", nullptr },
+        { L"游戏", L"模组", L"整合包", L"资源包", L"光影包", L"数据包" },
+        { L"实例", L"Mod", L"存档", L"Java", nullptr },
+        { L"界面设置", L"全局设置", nullptr },
+        { L"关于", L"许可", nullptr },
+    };
+    int n = 0;
+    while (n < 6 && page_ >= 0 && page_ < 6 && kSubs[page_][n]) ++n;
+
+    rail_->visible = n > 0;
+    if (n == 0) {
+        sub_ = 0;
+    } else {
+        for (int i = 0; i < n; ++i) {
+            auto it = std::make_shared<RailItem>();
+            it->text = kSubs[page_][i];
+            it->selected = (i == sub_);
+            it->onClick = [this, i] {
+                sub_ = i;
+                RebuildRail();
+                RebuildContent();
+            };
+            railList_->Add(it);
+        }
+        auto sp = std::make_shared<ui::El>();
+        sp->grow = 1.f;
+        railList_->Add(sp);
     }
 
     for (size_t i = 0; i < navBtns_.size(); ++i)
         if (auto* nb = dynamic_cast<NavButton*>(navBtns_[i].get())) nb->selected = ((int)i == page_);
+    if (winMax_) dynamic_cast<WindowBtn*>(winMax_.get())->icon =
+        IsZoomed(surface_.Hwnd()) ? ui::ic::Restore : ui::ic::Max;
 }
-
 void App::RebuildContent() {
     if (!contentCard_) return;
     contentCard_->Clear();
@@ -423,8 +474,10 @@ void App::RebuildContent() {
         contentCard_->Add(downloadView_->Build(sub_));
     } else if (page_ == 0) {
         contentCard_->Add(pages::Home(&ctx_));
-    } else if (page_ == 1) {
+    } else if (page_ == 1 && sub_ == 0) {
         contentCard_->Add(pages::Versions(&ctx_));
+    } else if (page_ == 1) {
+        contentCard_->Add(BuildPlaceholder(L"启动记录", L"启动日志与崩溃报告还没接入。"));
     } else if (page_ == 3) {
         contentCard_->Add(pages::Manage(&ctx_, sub_));
     } else if (page_ == 5) {

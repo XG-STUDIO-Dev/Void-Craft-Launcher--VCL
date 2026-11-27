@@ -72,6 +72,7 @@ public:
     // 回调
     std::function<void(El&, Renderer&)> onPaint;    // 自绘（背景之后、子元素之前）
     std::function<void()> onClick;
+    std::function<void()> onDoubleClick;
     std::function<void()> onHoverIn, onHoverOut;
 
     // 树

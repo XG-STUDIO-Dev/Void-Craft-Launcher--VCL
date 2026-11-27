@@ -51,6 +51,7 @@ private:
     ModWiki wiki_;
 
     ui::Ptr root_, titleBar_, rail_, railList_, contentHost_, contentCard_, statusBar_;
+    ui::Ptr winMin_, winMax_, winClose_;
     ui::Ptr statusText_, statusUser_, statusTask_, statusDir_;
     std::vector<ui::Ptr> navBtns_;
 

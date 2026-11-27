@@ -27,6 +27,8 @@ Tokens MakeTokens(bool dark, const D2D1_COLOR_F& accent) {
         t.cardHover = Hex(0xF7F7F7);
         t.cardPress = Hex(0xF2F2F2);
         t.cardSubtle = Hex(0xF9F9F9);
+        t.titleBg = Hex(0xFAFAFA);
+        t.railBg = Hex(0xEDEDED);
         t.stroke = Hex(0xE2E2E2);
         t.strokeStrong = Hex(0xC9C9C9);
         t.control = Hex(0xFFFFFF);
@@ -53,6 +55,8 @@ Tokens MakeTokens(bool dark, const D2D1_COLOR_F& accent) {
         t.cardHover = Hex(0x2F2F2F);
         t.cardPress = Hex(0x262626);
         t.cardSubtle = Hex(0x262626);
+        t.titleBg = Hex(0x1F1F1F);
+        t.railBg = Hex(0x242424);
         t.stroke = Hex(0x3A3A3A);
         t.strokeStrong = Hex(0x4A4A4A);
         t.control = Hex(0x2E2E2E);

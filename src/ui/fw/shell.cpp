@@ -22,7 +22,7 @@ bool Surface::Create(const WindowOptions& o) {
     gSurface = this;
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
-    wc.style = CS_HREDRAW | CS_VREDRAW;
+    wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
     wc.lpfnWndProc = &Surface::WndProc;
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
@@ -329,6 +329,16 @@ LRESULT Surface::Handle(UINT msg, WPARAM wp, LPARAM lp) {
             SetFocusEl(nullptr);
         }
         if (onMouseDown) onMouseDown(x, y);
+        return 0;
+    }
+    case WM_LBUTTONDBLCLK: {
+        POINT pt{ GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
+        El* hit = HitAt((float)pt.x, (float)pt.y);
+        if (hit && hit->onDoubleClick) hit->onDoubleClick();
+        else {
+            ReleaseCapture();
+            SendMessageW(hwnd_, WM_NCLBUTTONDBLCLK, HTCAPTION, 0);
+        }
         return 0;
     }
     case WM_LBUTTONUP: {
