@@ -2,7 +2,7 @@
 
 A Minecraft: Java Edition launcher written in C++17 with a Direct2D UI.
 
-> Status: refactor in progress. The Electron implementation has been removed; the C++ codebase is being rebuilt from scratch.
+> Status: refactor in progress. Maintenance has been handed over to the XG STUDIO team (XAM2333, mmmawa-114514); XG-cyhilu is no longer maintaining this project. See [HANDOFF.md](HANDOFF.md).
 
 ## Highlights
 

@@ -2,7 +2,7 @@
 
 用 C++17 + Direct2D 自绘实现的 Minecraft Java 版启动器。
 
-> 状态：重构中。Electron 版本已移除，C++ 代码库正在从零搭建。
+> 状态：重构中。项目已由 XG STUDIO 团队（XAM2333、mmmawa-114514）接手维护，XG-cyhilu 不再维护。交接说明见 [HANDOFF.md](HANDOFF.md)。
 
 ## 特点
 

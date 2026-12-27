@@ -25,7 +25,6 @@ bool EndsWithNoCase(const std::wstring& s, const std::wstring& tail) {
     return Lower(s.substr(s.size() - tail.size())) == Lower(tail);
 }
 
-// release 文件是 UTF-8 的 KEY="value" 行
 bool ReadRelease(const std::wstring& home, std::map<std::wstring, std::wstring>& kv) {
     std::ifstream f(home + L"\\release", std::ios::binary);
     if (!f) return false;
